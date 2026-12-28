@@ -14,31 +14,43 @@ export default async function ProfilePage({ params: { locale } }: { params: { lo
 
   const userEmail = session.user?.email || '';
 
-  let dbUser = null;
-  if (userEmail) {
-    dbUser = await prisma.user.findUnique({
-      where: { email: userEmail },
-    });
-  }
+  const [dbUser, userAttempts] = await Promise.all([
+    userEmail
+      ? prisma.user.findUnique({
+          where: { email: userEmail },
+          select: {
+            name: true,
+            interests: true,
+            dailyTime: true,
+          },
+        })
+      : Promise.resolve(null),
+    userEmail
+      ? prisma.attempt.findMany({
+          where: {
+            email: userEmail,
+            completedAt: { not: null },
+          },
+          select: {
+            score: true,
+            totalQuestions: true,
+            startedAt: true,
+            completedAt: true,
+            quiz: {
+              select: {
+                category: true,
+              },
+            },
+          },
+          orderBy: {
+            completedAt: 'desc',
+          },
+        })
+      : Promise.resolve([]),
+  ]);
 
   const userName = dbUser?.name || userEmail.split('@')[0] || 'Learner';
   const userAvatarInitial = userName.charAt(0).toUpperCase();
-
-  // Fetch real user attempts from database
-  const userAttempts = userEmail
-    ? await prisma.attempt.findMany({
-        where: {
-          email: userEmail,
-          completedAt: { not: null },
-        },
-        include: {
-          quiz: true,
-        },
-        orderBy: {
-          completedAt: 'desc',
-        },
-      })
-    : [];
 
   const completedCount = userAttempts.length;
 

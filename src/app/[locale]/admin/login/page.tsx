@@ -1,13 +1,35 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Shield, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { signIn } from 'next-auth/react';
 
-export default function AdminLoginPage() {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function getAuthErrorMessage(errorCode: string): string {
+  switch (errorCode) {
+    case 'MISSING_CREDENTIALS':
+      return 'Please enter both your email address and password.';
+    case 'INVALID_EMAIL':
+      return 'Please enter a valid email address.';
+    case 'USER_NOT_FOUND':
+      return 'No admin account found with this email address.';
+    case 'WRONG_PASSWORD':
+      return 'Incorrect password. Please check your password and try again.';
+    case 'DATABASE_ERROR':
+      return 'Unable to connect to the authentication server. Please try again later.';
+    case 'CredentialsSignin':
+      return 'Invalid admin email or password. Access denied.';
+    default:
+      return errorCode || 'Authentication failed. Please try again.';
+  }
+}
+
+function AdminLoginForm() {
   const router = useRouter();
   const params = useParams() || {};
+  const searchParams = useSearchParams();
   const locale = (params.locale as string) || 'en';
 
   const [email, setEmail] = useState('');
@@ -16,10 +38,24 @@ export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    const urlError = searchParams?.get('error');
+    if (urlError) {
+      setError(getAuthErrorMessage(urlError));
+    }
+  }, [searchParams]);
+
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError('Please fill in all fields');
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail || !password) {
+      setError('Please enter both your email address and password.');
+      return;
+    }
+
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
 
@@ -29,19 +65,21 @@ export default function AdminLoginPage() {
     try {
       const res = await signIn('credentials', {
         redirect: false,
-        email,
+        email: trimmedEmail,
         password,
+        loginType: 'admin',
       });
 
-      if (res?.error) {
-        setError('Invalid admin credentials. Access denied.');
+      if (!res || res.error || !res.ok) {
+        setError(getAuthErrorMessage(res?.error || 'CredentialsSignin'));
         setLoading(false);
         return;
       }
 
       router.push(`/${locale}/admin/dashboard`);
+      router.refresh();
     } catch {
-      setError('An error occurred during authentication.');
+      setError('A network error occurred during authentication. Please try again.');
       setLoading(false);
     }
   };
@@ -68,16 +106,20 @@ export default function AdminLoginPage() {
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleAdminLogin} className="space-y-4">
+        <form onSubmit={handleAdminLogin} noValidate className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-700">Admin Email</label>
             <div className="relative">
               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="email"
-                placeholder="admin@hrilosopah.com"
+                autoComplete="email"
+                placeholder="admin@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all font-medium text-xs sm:text-sm"
               />
             </div>
@@ -89,9 +131,13 @@ export default function AdminLoginPage() {
               <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 placeholder="••••••••••••"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full pl-11 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all font-medium text-xs sm:text-sm"
               />
               <button
@@ -115,5 +161,19 @@ export default function AdminLoginPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full bg-[#F8FAFC] flex items-center justify-center text-slate-500 text-sm">
+          Loading...
+        </div>
+      }
+    >
+      <AdminLoginForm />
+    </Suspense>
   );
 }

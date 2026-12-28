@@ -35,31 +35,51 @@ export default async function PlayPage({ params: { locale } }: { params: { local
   const session = await getServerSession(authOptions);
   const userEmail = session?.user?.email || '';
 
-  const userAttempts = userEmail
-    ? await prisma.attempt.findMany({
-        where: {
-          email: userEmail,
-          completedAt: { not: null },
+  const [userAttempts, dbQuizzes, t, tHome, tCards] = await Promise.all([
+    userEmail
+      ? prisma.attempt.findMany({
+          where: {
+            email: userEmail,
+            completedAt: { not: null },
+          },
+          select: {
+            score: true,
+            totalQuestions: true,
+            completedAt: true,
+            quiz: {
+              select: {
+                slug: true,
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
+    prisma.quiz.findMany({
+      where: {
+        isActive: true,
+      },
+      select: {
+        id: true,
+        slug: true,
+        category: true,
+        difficulty: true,
+        translations: {
+          where: { locale: locale as any },
+          take: 1,
+          select: { title: true },
         },
-        include: {
-          quiz: true,
+        _count: {
+          select: { questions: true },
         },
-      })
-    : [];
-
-  // Fetch all active/published quizzes from DB
-  const dbQuizzes = await prisma.quiz.findMany({
-    where: {
-      isActive: true,
-    },
-    include: {
-      questions: true,
-      translations: true,
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-  });
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    }),
+    getTranslations('Play'),
+    getTranslations('Home'),
+    getTranslations('Cards'),
+  ]);
 
   const completedTodayCount = userAttempts.filter((a) => {
     if (!a.completedAt) return false;
@@ -83,10 +103,6 @@ export default async function PlayPage({ params: { locale } }: { params: { local
     const pct = Math.round((score / total) * 100);
     return { score, total, pct };
   };
-
-  const t = await getTranslations('Play');
-  const tHome = await getTranslations('Home');
-  const tCards = await getTranslations('Cards');
 
   return (
     <div
@@ -124,8 +140,8 @@ export default async function PlayPage({ params: { locale } }: { params: { local
                   .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
                   .join(' ');
 
-              const hasQuestions = quiz.questions && quiz.questions.length > 0;
-              const totalQs = quiz.questions?.length || 0;
+              const totalQs = quiz._count.questions || 0;
+              const hasQuestions = totalQs > 0;
               const prog = getQuizProgress(quiz.slug, totalQs);
               const levelNum =
                 quiz.difficulty === 'advanced' ? 3 : quiz.difficulty === 'intermediate' ? 2 : 1;

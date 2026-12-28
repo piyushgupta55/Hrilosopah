@@ -2,12 +2,35 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { ArrowRight, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function getAuthErrorMessage(errorCode: string): string {
+  switch (errorCode) {
+    case 'MISSING_CREDENTIALS':
+      return 'Please enter both your email and password.';
+    case 'INVALID_EMAIL':
+      return 'Please enter a valid email address.';
+    case 'USER_NOT_FOUND':
+      return 'No account found with this email address.';
+    case 'WRONG_PASSWORD':
+      return 'Incorrect password. Please try again.';
+    case 'DATABASE_ERROR':
+      return 'Unable to connect to the authentication server. Please try again later.';
+    case 'CredentialsSignin':
+      return 'Invalid email or password.';
+    default:
+      return errorCode || 'An error occurred. Please try again.';
+  }
+}
+
 export default function LoginPage() {
   const router = useRouter();
+  const params = useParams() || {};
+  const locale = (params.locale as string) || 'en';
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [email, setEmail] = useState('');
@@ -17,8 +40,15 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError('Please fill in all fields');
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail || !password) {
+      setError('Please enter both your email and password.');
+      return;
+    }
+
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
       return;
     }
 
@@ -29,19 +59,21 @@ export default function LoginPage() {
       const { signIn } = await import('next-auth/react');
       const res = await signIn('credentials', {
         redirect: false,
-        email,
+        email: trimmedEmail,
         password,
+        loginType: 'user',
       });
 
-      if (res?.error) {
-        setError('Invalid email or password');
+      if (!res || res.error || !res.ok) {
+        setError(getAuthErrorMessage(res?.error || 'CredentialsSignin'));
         setLoading(false);
         return;
       }
 
-      router.push('/en/profile');
-    } catch (err) {
-      setError('An error occurred. Please try again.');
+      router.push(`/${locale}/profile`);
+      router.refresh();
+    } catch {
+      setError('A network error occurred. Please try again.');
       setLoading(false);
     }
   };
@@ -79,7 +111,7 @@ export default function LoginPage() {
           Log in to continue your learning journey.
         </p>
 
-        <form className="space-y-5" onSubmit={handleLogin}>
+        <form className="space-y-5" onSubmit={handleLogin} noValidate>
           {error && (
             <div className="p-3 text-sm text-red-500 bg-red-50 border border-red-100 rounded-xl mb-4 text-center">
               {error}
@@ -91,9 +123,13 @@ export default function LoginPage() {
               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
                 type="email"
+                autoComplete="email"
                 placeholder="you@example.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full pl-11 pr-4 py-4 bg-white border border-border/80 rounded-[16px] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all placeholder:text-gray-400 text-[#111827] font-medium"
               />
             </div>
@@ -105,9 +141,13 @@ export default function LoginPage() {
               <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 placeholder="Enter your password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
                 className="w-full pl-11 pr-12 py-4 bg-white border border-border/80 rounded-[16px] focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all placeholder:text-gray-400 text-[#111827] font-medium"
               />
               <button

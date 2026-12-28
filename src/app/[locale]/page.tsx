@@ -20,35 +20,59 @@ export default async function HomePage({ params: { locale } }: { params: { local
 
   const userEmail = session.user?.email || '';
 
-  let dbUser = null;
-  if (userEmail) {
-    dbUser = await prisma.user.findUnique({
-      where: { email: userEmail },
-    });
-  }
+  const [dbUser, t, tExplore, userAttempts, publishedQuizzes] = await Promise.all([
+    userEmail
+      ? prisma.user.findUnique({
+          where: { email: userEmail },
+          select: { name: true },
+        })
+      : Promise.resolve(null),
+    getTranslations('Home'),
+    getTranslations('Explore'),
+    userEmail
+      ? prisma.attempt.findMany({
+          where: {
+            email: userEmail,
+            completedAt: { not: null },
+          },
+          select: {
+            score: true,
+            totalQuestions: true,
+            startedAt: true,
+            completedAt: true,
+            quiz: {
+              select: {
+                slug: true,
+                category: true,
+              },
+            },
+          },
+          orderBy: {
+            completedAt: 'desc',
+          },
+        })
+      : Promise.resolve([]),
+    prisma.quiz.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        slug: true,
+        translations: {
+          where: { locale: locale as any },
+          take: 1,
+          select: { title: true },
+        },
+        _count: {
+          select: { questions: true },
+        },
+      },
+      take: 6,
+      orderBy: { createdAt: 'desc' },
+    }),
+  ]);
 
   const userName = dbUser?.name || userEmail.split('@')[0] || 'Learner';
   const userAvatarInitial = userName.charAt(0).toUpperCase();
-
-  const t = await getTranslations('Home');
-  const tExplore = await getTranslations('Explore');
-  const tCards = await getTranslations('Cards');
-
-  // Fetch real user attempts from database
-  const userAttempts = userEmail
-    ? await prisma.attempt.findMany({
-        where: {
-          email: userEmail,
-          completedAt: { not: null },
-        },
-        include: {
-          quiz: true,
-        },
-        orderBy: {
-          completedAt: 'desc',
-        },
-      })
-    : [];
 
   const quizzesTaken = userAttempts.length;
 
@@ -120,13 +144,6 @@ export default async function HomePage({ params: { locale } }: { params: { local
 
   // Dynamically replace hardcoded greeting name in internationalized messages
   const greetingText = t('greeting').replace('Piyush', userName);
-
-  const publishedQuizzes = await prisma.quiz.findMany({
-    where: { isActive: true },
-    include: { translations: true, questions: true },
-    take: 6,
-    orderBy: { createdAt: 'desc' },
-  });
 
   return (
     <div
@@ -272,7 +289,7 @@ export default async function HomePage({ params: { locale } }: { params: { local
                     {displayTitle}
                   </h4>
                   <p className="text-gray-400 dark:text-[#8B93A7] text-[11px] relative z-10">
-                    {quiz.questions?.length || 10} Questions
+                    {quiz._count.questions || 10} Questions
                   </p>
                 </div>
               </Link>
