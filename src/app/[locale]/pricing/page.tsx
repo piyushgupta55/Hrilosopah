@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import {
@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { BottomNav } from '@/components/home/BottomNav';
 
-export default function PricingPage() {
+function PricingContent() {
   const params = useParams() || {};
   const searchParams = useSearchParams();
   const locale = (params.locale as string) || 'en';
@@ -90,11 +90,12 @@ export default function PricingPage() {
             Hrilosopah Single Plan
           </span>
           <h1 className="text-3xl font-extrabold text-white tracking-tight mb-3">
-            Free to Play • $1 to Unlock Results
+            Free to Play • €1.00 + VAT to Unlock Results
           </h1>
           <p className="text-gray-400 text-xs sm:text-sm leading-relaxed">
-            Answer all questions for free. Pay just $1.00 after completion to view complete question
-            answers, explanations, and get your official certificate!
+            Answer all questions for free. Pay just €1.00 excl. VAT (€1.23 incl. 23% VAT) after
+            completion to view complete question answers, explanations, and get your official
+            certificate!
           </p>
         </div>
 
@@ -106,14 +107,17 @@ export default function PricingPage() {
               <h3 className="font-extrabold text-xl text-white">Full Quiz Result Pass</h3>
             </div>
             <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 text-[11px] font-black uppercase rounded-full border border-emerald-500/30">
-              Only $1.00
+              €1.00 + VAT
             </span>
           </div>
 
-          <div className="flex items-baseline gap-1 mb-6">
-            <span className="text-5xl font-black text-white">$1.00</span>
-            <span className="text-xs text-gray-400 font-semibold">/ completed quiz</span>
+          <div className="flex items-baseline gap-2 mb-1">
+            <span className="text-5xl font-black text-white">€1.00</span>
+            <span className="text-xs text-gray-400 font-semibold">excl. VAT / completed quiz</span>
           </div>
+          <p className="text-xs text-emerald-400 font-semibold mb-6">
+            + 23% VAT (€0.23) = €1.23 total
+          </p>
 
           {/* Features */}
           <div className="space-y-3.5 mb-8">
@@ -141,7 +145,7 @@ export default function PricingPage() {
             ) : (
               <>
                 <Lock className="w-4 h-4" />
-                <span>Unlock Full Results Now • $1.00</span>
+                <span>Unlock Full Results Now • €1.23</span>
               </>
             )}
           </button>
@@ -156,5 +160,19 @@ export default function PricingPage() {
 
       <BottomNav />
     </div>
+  );
+}
+
+export default function PricingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full bg-[#0B0D12] flex items-center justify-center text-gray-400 text-sm">
+          Loading...
+        </div>
+      }
+    >
+      <PricingContent />
+    </Suspense>
   );
 }

@@ -50,7 +50,7 @@ export const UnlockButton = ({
       ) : (
         <>
           <Lock className="w-4 h-4" />
-          <span>Unlock Full Results • $1</span>
+          <span>Unlock Full Results • €1.23 (incl. 23% VAT)</span>
           <ArrowRight className="w-4 h-4 ml-1" />
         </>
       )}

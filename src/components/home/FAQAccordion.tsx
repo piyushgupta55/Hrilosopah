@@ -54,7 +54,7 @@ export const FAQAccordion = () => {
     {
       question: 'How does payment work?',
       answer:
-        'We use Stripe for secure, one-time payments. There are no subscriptions or hidden fees. Just a flat $1 to unlock your in-depth analysis.',
+        'We use Stripe for secure, one-time payments. There are no subscriptions or hidden fees. Just €1.00 excl. VAT (€1.23 incl. 23% VAT) to unlock your in-depth analysis.',
     },
     {
       question: 'How long does a quiz take?',

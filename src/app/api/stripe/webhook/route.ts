@@ -23,17 +23,46 @@ export async function POST(req: Request) {
   switch (event.type) {
     case 'checkout.session.completed': {
       const session = event.data.object;
+      const attemptId = session.metadata?.attemptId;
       console.log(`[STRIPE_PAYMENT_SUCCESS] Payment completed for session: ${session.id}`);
-      // Record payment in DB if available
+
       try {
-        if (session.customer_email) {
-          await prisma.user.updateMany({
-            where: { email: session.customer_email },
-            data: { role: 'pro' } as any,
+        if (attemptId && !attemptId.startsWith('att_')) {
+          const existingAttempt = await prisma.attempt.findUnique({
+            where: { id: attemptId },
+            select: { id: true },
           });
+
+          if (existingAttempt) {
+            await prisma.attempt.update({
+              where: { id: attemptId },
+              data: {
+                paymentStatus: 'paid',
+                ...(session.customer_email ? { email: session.customer_email } : {}),
+              },
+            });
+
+            await prisma.payment.upsert({
+              where: { stripeSessionId: session.id },
+              update: {
+                status: 'paid',
+                stripePaymentIntentId:
+                  typeof session.payment_intent === 'string' ? session.payment_intent : null,
+              },
+              create: {
+                attemptId,
+                stripeSessionId: session.id,
+                stripePaymentIntentId:
+                  typeof session.payment_intent === 'string' ? session.payment_intent : null,
+                amount: session.amount_total ?? 123,
+                currency: session.currency ?? 'eur',
+                status: 'paid',
+              },
+            });
+          }
         }
       } catch (dbErr) {
-        console.warn('[STRIPE_WEBHOOK_DB_WARN] Could not record user upgrade in DB:', dbErr);
+        console.error('[STRIPE_WEBHOOK_DB_ERROR] Could not record payment in DB:', dbErr);
       }
       break;
     }

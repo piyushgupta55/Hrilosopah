@@ -1,6 +1,10 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getServerSession } from 'next-auth/next';
 import { X, Lock, ShieldCheck } from 'lucide-react';
 import { UnlockButton } from '@/components/quiz/UnlockButton';
+import { authOptions } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
 
 import { getBaseUrl } from '@/lib/baseUrl';
 
@@ -12,18 +16,53 @@ export default async function SummaryPage({
   params: { locale: string; quizSlug: string };
 }) {
   const attemptId = searchParams.attemptId;
-  const isUnlocked = searchParams.unlocked === 'true' || searchParams.payment === 'success';
+  const session = await getServerSession(authOptions);
+  let isUnlocked = searchParams.unlocked === 'true' || searchParams.payment === 'success';
   let summary = null;
+
+  // Enforce: finish quiz -> sign up / log in -> payment landing page
+  if (!session && !isUnlocked) {
+    const returnUrl = attemptId
+      ? `/${locale}/quiz/${quizSlug}/summary?attemptId=${encodeURIComponent(attemptId)}`
+      : `/${locale}/quiz/${quizSlug}/summary`;
+    const query = new URLSearchParams({
+      redirect: returnUrl,
+      quizSlug,
+      ...(attemptId ? { attemptId } : {}),
+    });
+    redirect(`/${locale}/signup?${query.toString()}`);
+  }
 
   const baseUrl = getBaseUrl();
 
   if (attemptId) {
-    const res = await fetch(`${baseUrl}/api/attempt/${attemptId}`, {
-      cache: 'no-store',
-    });
-    if (res.ok) {
-      const data = await res.json();
-      summary = data.data;
+    // Check DB payment status directly so returning/refreshing keeps results unlocked
+    try {
+      const dbAttempt = await prisma.attempt.findUnique({
+        where: { id: attemptId },
+        select: { paymentStatus: true, totalQuestions: true, score: true },
+      });
+      if (dbAttempt) {
+        if (dbAttempt.paymentStatus === 'paid') {
+          isUnlocked = true;
+        }
+        summary = {
+          totalQuestions: dbAttempt.totalQuestions ?? 15,
+          score: dbAttempt.score ?? 0,
+        };
+      }
+    } catch {
+      // Fallback to API fetch below
+    }
+
+    if (!summary) {
+      const res = await fetch(`${baseUrl}/api/attempt/${attemptId}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        summary = data.data;
+      }
     }
   }
 
@@ -84,7 +123,7 @@ export default async function SummaryPage({
         <p className="text-gray-500 dark:text-[#C8D1E1] text-xs text-center mb-8 max-w-[280px] leading-relaxed">
           {isUnlocked
             ? `You completed all ${summary.totalQuestions} questions with detailed step-by-step breakdown & official certificate:`
-            : `You completed all ${summary.totalQuestions} questions. Unlock full answers & certificate for $1:`}
+            : `You completed all ${summary.totalQuestions} questions. Unlock full answers & certificate for €1.00 excl. VAT (€1.23 incl. 23% VAT):`}
         </p>
 
         {/* Score Block */}
@@ -132,10 +171,11 @@ export default async function SummaryPage({
               </div>
               <div className="flex flex-col text-left">
                 <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm mb-0.5">
-                  Unlock Detailed Answers ($1.00)
+                  Unlock Detailed Answers (€1.00 + 23% VAT)
                 </h4>
-                <p className="text-[11px] text-gray-500 dark:text-[#94A3B8] max-w-[200px] leading-snug">
-                  See question explanations, correct answers & full score breakdown.
+                <p className="text-[11px] text-gray-500 dark:text-[#94A3B8] max-w-[220px] leading-snug">
+                  Total €1.23 EUR incl. VAT. See explanations, correct answers &amp; score
+                  breakdown.
                 </p>
               </div>
             </div>
@@ -145,7 +185,7 @@ export default async function SummaryPage({
         {/* Secure Text Info */}
         <div className="flex items-center justify-center gap-1.5 mb-2.5 text-[11px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
           <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
-          Secure $1.00 payment via Stripe Gateway
+          Secure €1.23 payment (€1.00 + 23% VAT) via Stripe
         </div>
 
         {/* Action Buttons */}

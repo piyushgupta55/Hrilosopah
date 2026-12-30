@@ -7,7 +7,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { name, email, password, interests, goal, experience, dailyTime } = body;
+    const { name, email, password, interests, goal, experience, dailyTime, attemptId } = body;
     const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
     if (!normalizedEmail || !password) {
@@ -49,6 +49,18 @@ export async function POST(req: Request) {
         dailyTime: dailyTime || '',
       },
     });
+
+    // Attach completed quiz attempt to the newly created user (if signing up after a quiz)
+    if (typeof attemptId === 'string' && attemptId && !attemptId.startsWith('att_')) {
+      try {
+        await prisma.attempt.updateMany({
+          where: { id: attemptId, userId: null },
+          data: { userId: user.id, email: normalizedEmail },
+        });
+      } catch (linkErr) {
+        console.warn('[Register] Could not link attemptId to user:', linkErr);
+      }
+    }
 
     return NextResponse.json({ success: true, userId: user.id }, { status: 201 });
   } catch (error) {

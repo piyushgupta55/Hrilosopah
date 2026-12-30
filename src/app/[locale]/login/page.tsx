@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { ArrowRight, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 
@@ -27,10 +27,22 @@ function getAuthErrorMessage(errorCode: string): string {
   }
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const params = useParams() || {};
+  const searchParams = useSearchParams();
   const locale = (params.locale as string) || 'en';
+  const redirectParam = searchParams?.get('redirect') || '';
+  const attemptId = searchParams?.get('attemptId') || '';
+  const quizSlug = searchParams?.get('quizSlug') || '';
+  const safeRedirect = redirectParam.startsWith('/') ? redirectParam : '';
+  const signupHref = safeRedirect
+    ? `/${locale}/signup?${new URLSearchParams({
+        redirect: safeRedirect,
+        ...(attemptId ? { attemptId } : {}),
+        ...(quizSlug ? { quizSlug } : {}),
+      }).toString()}`
+    : `/${locale}/signup`;
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [email, setEmail] = useState('');
@@ -70,7 +82,13 @@ export default function LoginPage() {
         return;
       }
 
-      router.push(`/${locale}/profile`);
+      const targetUrl =
+        safeRedirect ||
+        (quizSlug
+          ? `/${locale}/quiz/${quizSlug}/summary${attemptId ? `?attemptId=${encodeURIComponent(attemptId)}` : ''}`
+          : `/${locale}/play`);
+
+      router.push(targetUrl);
       router.refresh();
     } catch {
       setError('A network error occurred. Please try again.');
@@ -205,11 +223,25 @@ export default function LoginPage() {
 
         <div className="mt-auto pt-6 text-center text-[15px] font-medium text-gray-500">
           Don&apos;t have an account?{' '}
-          <Link href="/en/signup" className="text-blue-600 font-bold hover:underline">
+          <Link href={signupHref} className="text-blue-600 font-bold hover:underline">
             Sign up
           </Link>
         </div>
       </div>
     </AuthLayout>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full bg-white flex items-center justify-center text-gray-500 text-sm">
+          Loading...
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

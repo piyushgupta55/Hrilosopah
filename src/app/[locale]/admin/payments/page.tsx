@@ -3,7 +3,7 @@ import Link from 'next/link';
 import {
   Shield,
   CreditCard,
-  DollarSign,
+  Euro,
   ArrowUpRight,
   CheckCircle2,
   TrendingUp,
@@ -50,7 +50,7 @@ export default async function AdminPaymentsPage({
     console.error('Error fetching payments from DB:', err);
   }
 
-  const revenueFormatted = `$${(totalRevenueCents / 100).toFixed(2)}`;
+  const revenueFormatted = `€${(totalRevenueCents / 100).toFixed(2)}`;
 
   return (
     <div className="w-full min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col font-sans">
@@ -62,7 +62,7 @@ export default async function AdminPaymentsPage({
           </div>
           <div>
             <h1 className="font-black text-base sm:text-lg text-slate-900">
-              Stripe Payments ($1.00 Model)
+              Stripe Payments (€1.00 + 23% VAT)
             </h1>
             <span className="text-[11px] text-slate-500 font-semibold">
               Desktop, Tablet & Mobile Financial Dashboard
@@ -85,7 +85,7 @@ export default async function AdminPaymentsPage({
                 Total Stripe Revenue
               </span>
               <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#2563EB]">
-                <DollarSign className="w-5 h-5" />
+                <Euro className="w-5 h-5" />
               </div>
             </div>
             <div className="text-3xl font-black text-slate-900 leading-none">
@@ -100,7 +100,7 @@ export default async function AdminPaymentsPage({
           <div className="bg-white border border-blue-100 rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                $1.00 Unlocks Sold
+                €1.23 Unlocks Sold
               </span>
               <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#2563EB]">
                 <CreditCard className="w-5 h-5" />
@@ -124,7 +124,7 @@ export default async function AdminPaymentsPage({
             </div>
             <div className="text-3xl font-black text-slate-900 leading-none">{unlocksCount}</div>
             <div className="text-xs text-slate-500 font-medium mt-2">
-              <span>$1.00 single plan unlocks</span>
+              <span>€1.00 excl. VAT (€1.23 incl. 23% VAT)</span>
             </div>
           </div>
         </div>
@@ -147,7 +147,7 @@ export default async function AdminPaymentsPage({
 
           {dbPayments.length === 0 ? (
             <div className="p-10 text-center text-slate-500 text-xs sm:text-sm font-semibold">
-              No live payments recorded in database yet. Completed $1.00 unlocks will appear here
+              No live payments recorded in database yet. Completed €1.23 unlocks will appear here
               automatically.
             </div>
           ) : (
@@ -176,7 +176,7 @@ export default async function AdminPaymentsPage({
                         {new Date(t.createdAt).toLocaleDateString()}
                       </span>
                       <span className="text-[#2563EB] font-black text-sm">
-                        ${(t.amount / 100).toFixed(2)}
+                        €{(t.amount / 100).toFixed(2)}
                       </span>
                     </div>
                   </div>
@@ -204,7 +204,7 @@ export default async function AdminPaymentsPage({
                         </td>
                         <td className="p-4 sm:p-5 text-slate-600">Results & Certificate Unlock</td>
                         <td className="p-4 sm:p-5 text-[#2563EB] font-black">
-                          ${(t.amount / 100).toFixed(2)}
+                          €{(t.amount / 100).toFixed(2)}
                         </td>
                         <td className="p-4 sm:p-5 text-slate-500">
                           {new Date(t.createdAt).toLocaleDateString()}

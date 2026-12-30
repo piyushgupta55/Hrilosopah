@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -11,14 +11,32 @@ import {
   Eye,
   EyeOff,
   BrainCircuit,
-  Bitcoin,
   ShieldCheck,
   User,
 } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 
-export default function SignupPage() {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function SignupForm() {
   const router = useRouter();
+  const params = useParams() || {};
+  const searchParams = useSearchParams();
+  const locale = (params.locale as string) || 'en';
+  const redirectParam = searchParams?.get('redirect') || '';
+  const attemptId = searchParams?.get('attemptId') || '';
+  const quizSlug = searchParams?.get('quizSlug') || '';
+
+  // Only allow safe internal relative redirects
+  const safeRedirect = redirectParam.startsWith('/') ? redirectParam : '';
+  const loginHref = safeRedirect
+    ? `/${locale}/login?${new URLSearchParams({
+        redirect: safeRedirect,
+        ...(attemptId ? { attemptId } : {}),
+        ...(quizSlug ? { quizSlug } : {}),
+      }).toString()}`
+    : `/${locale}/login`;
+
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -28,8 +46,21 @@ export default function SignupPage() {
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !password) {
-      setError('Please fill in all fields');
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim().toLowerCase();
+
+    if (!trimmedName || !trimmedEmail || !password) {
+      setError('Please fill in all fields.');
+      return;
+    }
+
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
       return;
     }
 
@@ -44,37 +75,52 @@ export default function SignupPage() {
         if (stored) {
           onboardingState = JSON.parse(stored);
         }
-      } catch (err) {}
+      } catch {}
 
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, ...onboardingState }),
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          password,
+          ...onboardingState,
+          ...(attemptId ? { attemptId } : {}),
+        }),
       });
 
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         setError(data.error || 'Registration failed');
         setLoading(false);
         return;
       }
 
-      // Login
+      // Auto-login after successful signup
       const { signIn } = await import('next-auth/react');
       const signInRes = await signIn('credentials', {
         redirect: false,
-        email,
+        email: trimmedEmail,
         password,
+        loginType: 'user',
       });
 
-      if (signInRes?.error) {
-        setError('Failed to login after registration');
+      if (!signInRes || signInRes.error || !signInRes.ok) {
+        setError('Account created, but auto-login failed. Please log in manually.');
         setLoading(false);
         return;
       }
 
-      router.push('/en/profile');
-    } catch (err) {
+      // Redirect automatically to the payment landing page after a quiz, or straight to quizzes
+      const targetUrl =
+        safeRedirect ||
+        (quizSlug
+          ? `/${locale}/quiz/${quizSlug}/summary${attemptId ? `?attemptId=${encodeURIComponent(attemptId)}` : ''}`
+          : `/${locale}/play`);
+
+      router.push(targetUrl);
+      router.refresh();
+    } catch {
       setError('An error occurred. Please try again.');
       setLoading(false);
     }
@@ -138,13 +184,15 @@ export default function SignupPage() {
     <AuthLayout headerContent={Header} onBack={() => router.back()}>
       <div className="flex flex-col flex-1">
         <h2 className="text-[28px] font-extrabold text-[#111827] mb-2 tracking-tight">
-          Create Account
+          {safeRedirect || quizSlug ? 'Almost There!' : 'Create Account'}
         </h2>
         <p className="text-[#4B5563] text-[15px] leading-relaxed mb-8">
-          Create an account to track your progress and unlock your personalized learning journey.
+          {safeRedirect || quizSlug
+            ? 'Create your account to continue to payment and unlock your full quiz results & certificate.'
+            : 'Create an account to track your progress and unlock your personalized learning journey.'}
         </p>
 
-        <form className="space-y-5" onSubmit={handleCreateAccount}>
+        <form className="space-y-5" onSubmit={handleCreateAccount} noValidate>
           {error && (
             <div className="p-3 text-sm text-red-500 bg-red-50 border border-red-100 rounded-xl mb-4 text-center">
               {error}
@@ -220,11 +268,25 @@ export default function SignupPage() {
 
         <div className="mt-auto pt-6 text-center text-[15px] font-medium text-gray-500">
           Already have an account?{' '}
-          <Link href="/en/login" className="text-blue-600 font-bold hover:underline">
+          <Link href={loginHref} className="text-blue-600 font-bold hover:underline">
             Log in
           </Link>
         </div>
       </div>
     </AuthLayout>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full bg-white flex items-center justify-center text-gray-500 text-sm">
+          Loading...
+        </div>
+      }
+    >
+      <SignupForm />
+    </Suspense>
   );
 }

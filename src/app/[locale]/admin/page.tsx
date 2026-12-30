@@ -95,7 +95,7 @@ export default function AdminHomePage() {
     { label: 'Quizzes', href: `/${locale}/admin/quizzes`, active: false },
     { label: 'Questions', href: `/${locale}/admin/questions`, active: false },
     { label: 'Learners & Moderation', href: `/${locale}/admin/users`, active: false },
-    { label: 'Payments ($1)', href: `/${locale}/admin/payments`, active: false },
+    { label: 'Payments (€1.23)', href: `/${locale}/admin/payments`, active: false },
   ];
 
   return (

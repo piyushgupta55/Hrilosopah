@@ -32,7 +32,7 @@ export default async function AdminDashboardPage({
     totalRevenueCents = 15000;
   }
 
-  const revenueFormatted = `$${(totalRevenueCents / 100).toFixed(2)}`;
+  const revenueFormatted = `€${(totalRevenueCents / 100).toFixed(2)}`;
 
   const stats = [
     { title: 'Total Quizzes', count: String(quizCount), change: 'Live from DB', icon: BookOpen },
@@ -51,7 +51,7 @@ export default async function AdminDashboardPage({
     {
       title: 'Total Revenue',
       count: revenueFormatted,
-      change: '$1.00 single plan model',
+      change: '€1.00 + 23% VAT (€1.23)',
       icon: CreditCard,
     },
   ];
@@ -60,7 +60,7 @@ export default async function AdminDashboardPage({
     { label: 'Overview', href: `/${locale}/admin/dashboard`, active: true },
     { label: 'Quizzes', href: `/${locale}/admin/quizzes`, active: false },
     { label: 'Users', href: `/${locale}/admin/users`, active: false },
-    { label: 'Payments ($1)', href: `/${locale}/admin/payments`, active: false },
+    { label: 'Payments (€1.23)', href: `/${locale}/admin/payments`, active: false },
   ];
 
   return (
@@ -154,7 +154,7 @@ export default async function AdminDashboardPage({
 
           <div className="bg-white border border-blue-100 rounded-2xl p-6 sm:p-8 shadow-sm">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-lg font-black text-slate-900">Payment Logs ($1.00 Unlocks)</h3>
+              <h3 className="text-lg font-black text-slate-900">Payment Logs (€1.23 Unlocks)</h3>
               <span className="text-xs font-bold text-[#2563EB] bg-blue-50 px-2.5 py-1 rounded-full border border-blue-100">
                 Stripe Live
               </span>

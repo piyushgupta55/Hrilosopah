@@ -51,9 +51,9 @@ export const OnboardingFlow = ({ initialStep = 0 }: { initialStep?: number }) =>
   };
 
   const finishOnboarding = () => {
-    // Save state to localStorage to be read by the /signup page
+    // Save state to localStorage so it can be attached when the user signs up after the quiz
     localStorage.setItem('hrilosopah_onboarding', JSON.stringify(state));
-    router.push(`/${locale}/signup`);
+    router.push(`/${locale}/play`);
   };
 
   // We have 9 steps (0 to 8)
