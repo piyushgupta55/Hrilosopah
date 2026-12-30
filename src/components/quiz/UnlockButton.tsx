@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Lock, ArrowRight, Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 
 interface UnlockButtonProps {
   attemptId?: string;
@@ -43,15 +43,14 @@ export const UnlockButton = ({
     <button
       onClick={handleUnlock}
       disabled={loading}
-      className="w-full bg-[#4F7DFF] hover:bg-[#3B6BE8] text-white font-bold text-sm py-4 rounded-[18px] shadow-lg shadow-[#4F7DFF]/25 flex items-center justify-center gap-2 active:scale-98 transition-all disabled:opacity-50 cursor-pointer"
+      className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm py-3.5 rounded-2xl shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
     >
       {loading ? (
         <Loader2 className="w-5 h-5 animate-spin" />
       ) : (
         <>
-          <Lock className="w-4 h-4" />
-          <span>Unlock Full Results • €1.23 (incl. 23% VAT)</span>
-          <ArrowRight className="w-4 h-4 ml-1" />
+          <span>Unlock Results — €1.23</span>
+          <ArrowRight className="w-4 h-4" />
         </>
       )}
     </button>
