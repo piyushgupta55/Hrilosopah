@@ -204,9 +204,12 @@ function LoginForm() {
               <span className="text-[13px] font-medium text-gray-600">Remember me</span>
             </label>
 
-            <button type="button" className="text-[13px] font-bold text-blue-600 hover:underline">
+            <Link
+              href={`/${locale}/forgot-password`}
+              className="text-[13px] font-bold text-blue-600 hover:underline"
+            >
               Forgot password?
-            </button>
+            </Link>
           </div>
 
           <button
